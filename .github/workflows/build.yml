@@ -46,6 +46,30 @@ jobs:
           lipo -archs "build/PDF Viewer.app/Contents/MacOS/PDFViewer"
           codesign --verify --verbose "build/PDF Viewer.app"
 
+      - name: Launch the app and take a screenshot
+        continue-on-error: true
+        run: |
+          /usr/sbin/cupsfilter -i text/plain -m application/pdf README.md > readme.pdf 2>/dev/null
+          open -a "$PWD/build/PDF Viewer.app" "$PWD/readme.pdf"
+          sleep 12
+          screencapture -x build/screenshot.png
+          if pgrep -x PDFViewer > /dev/null; then
+            echo "PDF Viewer is running"
+          else
+            echo "PDF Viewer is not running"
+            ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i pdfviewer | head -1 | while read -r report; do
+              head -80 ~/Library/Logs/DiagnosticReports/"$report"
+            done
+            exit 1
+          fi
+          osascript -e 'tell application "PDF Viewer" to quit' || pkill -x PDFViewer || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: build/screenshot.png
+          if-no-files-found: ignore
+
       - name: Package
         run: |
           cd build
