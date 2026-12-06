@@ -1,0 +1,98 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      screenshot_in_log:
+        description: Also print the app screenshot to the log (base64 JPEG)
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: Build, test and package (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: Build app bundle (universal)
+        run: ./scripts/build-app.sh --universal
+
+      - name: Smoke-test the CLI
+        run: |
+          set -euo pipefail
+          printf 'Hello from the CI smoke test.\nSecond line.\n' > sample.txt
+          /usr/sbin/cupsfilter -i text/plain -m application/pdf sample.txt > sample.pdf 2>/dev/null
+          build/pdfparse --version
+          build/pdfparse info sample.pdf
+          build/pdfparse text sample.pdf | grep -q "smoke test"
+          build/pdfparse json sample.pdf | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["pageCount"] >= 1, r'
+          build/pdfparse fonts sample.pdf
+          build/pdfparse pages sample.pdf
+          lipo -archs "build/PDF Viewer.app/Contents/MacOS/PDFViewer"
+          codesign --verify --verbose "build/PDF Viewer.app"
+
+      - name: Launch the app and take a screenshot
+        continue-on-error: true
+        run: |
+          /usr/sbin/cupsfilter -i text/plain -m application/pdf README.md > readme.pdf 2>/dev/null
+          open -a "$PWD/build/PDF Viewer.app" "$PWD/readme.pdf"
+          sleep 12
+          screencapture -x build/screenshot.png
+          if pgrep -x PDFViewer > /dev/null; then
+            echo "PDF Viewer is running"
+          else
+            echo "PDF Viewer is not running"
+            ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i pdfviewer | head -1 | while read -r report; do
+              head -80 ~/Library/Logs/DiagnosticReports/"$report"
+            done
+            exit 1
+          fi
+          osascript -e 'tell application "PDF Viewer" to quit' || pkill -x PDFViewer || true
+
+      - name: Print screenshot to the log
+        if: ${{ inputs.screenshot_in_log }}
+        continue-on-error: true
+        run: |
+          sips -s format jpeg -s formatOptions 75 -Z 1800 build/screenshot.png --out build/screenshot.jpg > /dev/null
+          echo "SCREENSHOT-BEGIN"
+          base64 -i build/screenshot.jpg | fold -w 2000
+          echo "SCREENSHOT-END"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: build/screenshot.png
+          if-no-files-found: ignore
+
+      - name: Package
+        run: |
+          cd build
+          ditto -c -k --keepParent "PDF Viewer.app" PDF-Viewer.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDF-Viewer-macOS
+          path: |
+            build/PDF-Viewer.zip
+            build/pdfparse
+          if-no-files-found: error
