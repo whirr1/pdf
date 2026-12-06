@@ -366,7 +366,7 @@ struct ResourcesView: View {
                             Text("No fonts").foregroundStyle(.secondary)
                         }
                         ForEach(Array(report.fonts.enumerated()), id: \.offset) { _, font in
-                            FontRow(font: font)
+                            FontRow(info: font)
                         }
                     }
                     Section("Images (\(report.images.count))") {
@@ -408,24 +408,24 @@ struct ResourcesView: View {
 }
 
 private struct FontRow: View {
-    let font: FontInfo
+    let info: PDFParserKit.FontInfo
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(font.name)
+            Text(info.name)
                 .fontWeight(.medium)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
-                .help(font.baseFont)
+                .help(info.baseFont)
             HStack(spacing: 4) {
-                Pill(font.subtype)
-                Pill(font.isEmbedded ? "Embedded" : "Not embedded", tint: font.isEmbedded ? .green : .orange)
-                if font.isSubset { Pill("Subset", tint: .blue) }
+                Pill(info.subtype)
+                Pill(info.isEmbedded ? "Embedded" : "Not embedded", tint: info.isEmbedded ? .green : .orange)
+                if info.isSubset { Pill("Subset", tint: .blue) }
             }
             HStack(spacing: 6) {
-                if let encoding = font.encoding { Text(encoding) }
-                Text(pagesDescription(font.pages))
+                if let encoding = info.encoding { Text(encoding) }
+                Text(pagesDescription(info.pages))
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -435,7 +435,7 @@ private struct FontRow: View {
 }
 
 private struct ImageRow: View {
-    let image: ImageInfo
+    let image: PDFParserKit.ImageInfo
     let reveal: () -> Void
 
     var body: some View {
