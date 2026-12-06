@@ -6,6 +6,8 @@ A native macOS PDF viewer and parser, built with SwiftUI and PDFKit. It has thre
 - **`pdfparse`**: a command-line tool that prints the same information as text or JSON.
 - **PDFParserKit**: the Swift library that the app and the CLI share.
 
+![PDF Viewer showing page thumbnails, the document and the Document inspector](docs/screenshot.jpg)
+
 ## Features
 
 **Viewing**
