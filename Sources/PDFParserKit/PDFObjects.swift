@@ -1,10 +1,22 @@
 import CoreGraphics
 import Foundation
 
+/// The identity of a CGPDF object reference (dictionary, stream, ...), usable as a
+/// `Set` or `Dictionary` key. CGPDF references are pointer-sized; how they are
+/// imported into Swift differs between SDKs, so this compares the raw address.
+struct PDFObjectID: Hashable {
+    let address: UInt
+
+    init<Reference>(_ reference: Reference) {
+        precondition(MemoryLayout<Reference>.size == MemoryLayout<UInt>.size, "Expected a pointer-sized CGPDF reference")
+        address = unsafeBitCast(reference, to: UInt.self)
+    }
+}
+
 /// Thin, typed wrappers over the CoreGraphics CGPDF* C API.
 ///
-/// All CGPDF reference types are `OpaquePointer` in Swift, so the helpers that
-/// work on arrays are prefixed with `array` to keep call sites unambiguous.
+/// Helpers that work on arrays are prefixed with `array` so call sites stay
+/// unambiguous on SDKs where all CGPDF references import as `OpaquePointer`.
 enum PDFObjects {
     // MARK: Dictionary lookups
 

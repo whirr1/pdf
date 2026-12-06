@@ -13,8 +13,8 @@ enum ResourceScanner {
     static func scan(document: PDFDocument, pageIndices: [Int]) -> Result {
         var fontKeys: [String] = []
         var fontsByKey: [String: FontInfo] = [:]
-        var imageKeys: [OpaquePointer] = []
-        var imagesByStream: [OpaquePointer: ImageInfo] = [:]
+        var imageKeys: [PDFObjectID] = []
+        var imagesByStream: [PDFObjectID: ImageInfo] = [:]
 
         walk(
             document: document,
@@ -33,13 +33,14 @@ enum ResourceScanner {
                 }
             },
             image: { stream, name, page in
-                if var existing = imagesByStream[stream] {
+                let key = PDFObjectID(stream)
+                if var existing = imagesByStream[key] {
                     if !existing.pages.contains(page) { existing.pages.append(page) }
-                    imagesByStream[stream] = existing
+                    imagesByStream[key] = existing
                 } else if var info = describeImage(stream, name: name) {
                     info.pages = [page]
-                    imagesByStream[stream] = info
-                    imageKeys.append(stream)
+                    imagesByStream[key] = info
+                    imageKeys.append(key)
                 }
             }
         )
@@ -66,7 +67,7 @@ enum ResourceScanner {
                 let resources = inheritedResources(of: pageDictionary)
             else { continue }
 
-            var visited = Set<OpaquePointer>()
+            var visited = Set<PDFObjectID>()
             walk(
                 resources: resources,
                 pageNumber: index + 1,
@@ -82,11 +83,11 @@ enum ResourceScanner {
         resources: CGPDFDictionaryRef,
         pageNumber: Int,
         depth: Int,
-        visited: inout Set<OpaquePointer>,
+        visited: inout Set<PDFObjectID>,
         font: (CGPDFDictionaryRef, Int) -> Void,
         image: (CGPDFStreamRef, String, Int) -> Void
     ) {
-        guard depth < 16, visited.insert(resources).inserted else { return }
+        guard depth < 16, visited.insert(PDFObjectID(resources)).inserted else { return }
 
         if let fonts = PDFObjects.dictionary(resources, "Font") {
             for entry in PDFObjects.entries(fonts) {

@@ -25,7 +25,7 @@ public enum ImageExtractor {
 
         let indices = PDFParser.validIndices(pageIndices, in: document)
         var result = ImageExtractionResult(written: [], skipped: [])
-        var seen = Set<OpaquePointer>()
+        var seen = Set<PDFObjectID>()
         var usedNames = Set<String>()
 
         ResourceScanner.walk(
@@ -33,7 +33,7 @@ public enum ImageExtractor {
             pageIndices: indices,
             font: { _, _ in },
             image: { stream, name, page in
-                guard seen.insert(stream).inserted else { return }
+                guard seen.insert(PDFObjectID(stream)).inserted else { return }
 
                 let stem = "page\(page)-\(sanitize(name))"
                 var baseName = stem
