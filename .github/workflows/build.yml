@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      screenshot_in_log:
+        description: Also print the app screenshot to the log (base64 JPEG)
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -63,6 +68,15 @@ jobs:
             exit 1
           fi
           osascript -e 'tell application "PDF Viewer" to quit' || pkill -x PDFViewer || true
+
+      - name: Print screenshot to the log
+        if: ${{ inputs.screenshot_in_log }}
+        continue-on-error: true
+        run: |
+          sips -s format jpeg -s formatOptions 75 -Z 1800 build/screenshot.png --out build/screenshot.jpg > /dev/null
+          echo "SCREENSHOT-BEGIN"
+          base64 -i build/screenshot.jpg | fold -w 2000
+          echo "SCREENSHOT-END"
 
       - uses: actions/upload-artifact@v4
         with:
