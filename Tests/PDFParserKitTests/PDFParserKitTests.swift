@@ -187,7 +187,15 @@ final class ObjectTreeTests: XCTestCase {
 
         let page = try XCTUnwrap(tree.pageNode(number: 1))
         let pageChildren = try XCTUnwrap(page.children)
-        let mediaBox = try XCTUnwrap(pageChildren.first { $0.key == "MediaBox" })
+        XCTAssertEqual(pageChildren.first?.value, "/Page")
+        XCTAssertTrue(pageChildren.contains { $0.key == "Contents" })
+
+        // MediaBox is either on the page or inherited from the root of the page tree.
+        let pagesRoot = try XCTUnwrap(catalogChildren.first(where: { $0.key == "Pages" }))
+        let mediaBox = try XCTUnwrap(
+            pageChildren.first(where: { $0.key == "MediaBox" })
+                ?? pagesRoot.children?.first(where: { $0.key == "MediaBox" })
+        )
         XCTAssertEqual(mediaBox.kind, .array)
         XCTAssertEqual(mediaBox.value, "[0 0 612 792]")
 
